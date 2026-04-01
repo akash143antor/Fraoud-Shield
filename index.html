@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FraudShield — Courier Fraud Checker</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800;900&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg: #03050a;
+  --card: #080d14;
+  --card2: #0c1420;
+  --line: rgba(255,255,255,0.06);
+  --green: #00ffaa;
+  --blue: #3b82f6;
+  --red: #f43f5e;
+  --amber: #f59e0b;
+  --text: #f0f4ff;
+  --muted: #4a5568;
+  --muted2: #2d3748;
+}
+
+html, body { height: 100%; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', sans-serif;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* ── NOISE OVERLAY ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+
+/* ── GLOW BLOBS ── */
+.blob1, .blob2, .blob3 {
+  position: fixed; border-radius: 50%;
+  filter: blur(120px); pointer-events: none; z-index: 0;
+}
+.blob1 { width: 600px; height: 600px; top: -200px; left: -100px; background: rgba(0,255,170,0.06); }
+.blob2 { width: 500px; height: 500px; bottom: -150px; right: -100px; background: rgba(59,130,246,0.07); }
+.blob3 { width: 300px; height: 300px; top: 50%; left: 50%; transform: translate(-50%,-50%); background: rgba(244,63,94,0.03); }
+
+/* ── LAYOUT ── */
+.page {
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column;
+  min-height: 100vh;
+}
+
+/* ── NAV ── */
+nav {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 20px 32px;
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(12px);
+  background: rgba(3,5,10,0.6);
+  position: sticky; top: 0; z-index: 10;
+}
+.nav-logo {
+  font-family: 'Syne', sans-serif;
+  font-size: 18px; font-weight: 900;
+  letter-spacing: -0.02em;
+  display: flex; align-items: center; gap: 8px;
+}
+.logo-icon {
+  width: 28px; height: 28px; border-radius: 8px;
+  background: linear-gradient(135deg, var(--green), #00c8ff);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+}
+.nav-pill {
+  display: flex; align-items: center; gap: 6px;
+  background: rgba(0,255,170,0.08);
+  border: 1px solid rgba(0,255,170,0.2);
+  border-radius: 100px; padding: 5px 12px;
+  font-size: 11px; font-weight: 500; color: var(--green);
+  letter-spacing: 0.08em; text-transform: uppercase;
+}
+.live-dot {
+  width: 5px; height: 5px; background: var(--green);
+  border-radius: 50%; animation: blink 1.8s ease-in-out infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+/* ── HERO ── */
+.hero {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  min-height: calc(100vh - 69px);
+}
+
+.hero-left {
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 60px 48px 60px 56px;
+  border-right: 1px solid var(--line);
+}
+
+.kicker {
+  font-size: 11px; font-weight: 600;
+  letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 20px;
+}
+
+h1 {
+  font-family: 'Syne', sans-serif;
+  font-size: clamp(2.4rem, 4vw, 3.8rem);
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  margin-bottom: 20px;
+}
+
+h1 .highlight {
+  background: linear-gradient(90deg, var(--green) 0%, #00c8ff 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.hero-desc {
+  font-size: 15px; font-weight: 300;
+  color: var(--muted);
+  line-height: 1.7;
+  max-width: 420px;
+  margin-bottom: 40px;
+}
+
+.hero-stats {
+  display: flex; gap: 32px;
+}
+.hstat-num {
+  font-family: 'Syne', sans-serif;
+  font-size: 1.6rem; font-weight: 800;
+  color: var(--text);
+  line-height: 1;
+}
+.hstat-label { font-size: 11px; color: var(--muted); margin-top: 4px; letter-spacing: 0.06em; }
+
+/* ── RIGHT PANEL ── */
+.hero-right {
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 60px 56px 60px 48px;
+  background: rgba(8,13,20,0.6);
+}
+
+.panel-label {
+  font-size: 10px; font-weight: 600;
+  letter-spacing: 0.16em; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 10px;
+}
+
+/* ── SEARCH BOX ── */
+.search-wrap {
+  background: var(--card2);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 6px 6px 6px 18px;
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 16px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.search-wrap:focus-within {
+  border-color: rgba(0,255,170,0.35);
+  box-shadow: 0 0 0 4px rgba(0,255,170,0.07);
+}
+.phone-flag { font-size: 18px; flex-shrink: 0; }
+.phone-input {
+  flex: 1;
+  background: transparent; border: none; outline: none;
+  font-family: 'Inter', sans-serif;
+  font-size: 18px; font-weight: 400;
+  color: var(--text);
+  letter-spacing: 0.04em;
+}
+.phone-input::placeholder { color: var(--muted2); }
+
+.check-btn {
+  background: linear-gradient(135deg, var(--green), #00ccff);
+  border: none; border-radius: 10px;
+  padding: 14px 24px;
+  font-family: 'Syne', sans-serif;
+  font-size: 14px; font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #020c10;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex; align-items: center; gap: 8px;
+  white-space: nowrap; flex-shrink: 0;
+}
+.check-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(0,255,170,0.3); }
+.check-btn:active { transform: translateY(0); }
+.check-btn:disabled { opacity: 0.5; pointer-events: none; }
+
+.spinner {
+  display: none; width: 15px; height: 15px;
+  border: 2px solid rgba(0,0,0,0.25);
+  border-top-color: #000;
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.check-btn.loading .btn-label { display: none; }
+.check-btn.loading .spinner { display: block; }
+
+/* ── ERROR ── */
+.error-box {
+  display: none;
+  background: rgba(244,63,94,0.07);
+  border: 1px solid rgba(244,63,94,0.2);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px; color: var(--red);
+  margin-bottom: 16px;
+}
+
+/* ── COURIER QUICK TAGS ── */
+.courier-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 36px; }
+.ctag {
+  background: var(--card2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 11px; font-weight: 500;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+
+/* ── RESULTS ── */
+#results {
+  display: none;
+  animation: slideIn 0.35s ease;
+}
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Total row */
+.total-row {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 10px; margin-bottom: 16px;
+}
+.tbox {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px 14px;
+  text-align: center;
+}
+.tbox-num {
+  font-family: 'Syne', sans-serif;
+  font-size: 1.8rem; font-weight: 900; line-height: 1;
+  margin-bottom: 4px;
+}
+.tbox-label { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.col-white { color: var(--text); }
+.col-green { color: var(--green); }
+.col-red   { color: var(--red); }
+
+/* Rate bar */
+.rate-row {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 8px;
+}
+.rate-label { font-size: 11px; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
+.rate-pill {
+  font-family: 'Syne', sans-serif;
+  font-size: 13px; font-weight: 800;
+  padding: 3px 12px; border-radius: 100px;
+}
+.rp-high { background: rgba(0,255,170,0.1); color: var(--green); }
+.rp-mid  { background: rgba(245,158,11,0.1); color: var(--amber); }
+.rp-low  { background: rgba(244,63,94,0.1);  color: var(--red); }
+
+.bar-track {
+  width: 100%; height: 5px;
+  background: var(--card2); border-radius: 100px;
+  overflow: hidden; margin-bottom: 20px;
+}
+.bar-fill {
+  height: 100%; width: 0%;
+  background: linear-gradient(90deg, var(--green), #00c8ff);
+  border-radius: 100px;
+  transition: width 1s cubic-bezier(.22,1,.36,1);
+}
+
+/* Courier grid */
+.c-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+}
+.ccard {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+  transition: transform 0.2s, border-color 0.2s;
+}
+.ccard:hover { transform: translateY(-2px); border-color: rgba(255,255,255,0.1); }
+
+.ccard-top {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 10px;
+}
+.cname {
+  font-family: 'Syne', sans-serif;
+  font-size: 13px; font-weight: 800; letter-spacing: -0.01em;
+}
+.crate { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 900; }
+.ccount { font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+.cbar-track { width: 100%; height: 3px; background: var(--card2); border-radius: 100px; overflow: hidden; }
+.cbar-fill { height: 100%; width: 0%; border-radius: 100px; transition: width 1.2s cubic-bezier(.22,1,.36,1); }
+
+/* Courier accent colors */
+.cc-green .cname, .cc-green .crate { color: var(--green); }
+.cc-green .cbar-fill { background: var(--green); }
+.cc-green { border-color: rgba(0,255,170,0.1); background: rgba(0,255,170,0.025); }
+
+.cc-blue .cname, .cc-blue .crate { color: var(--blue); }
+.cc-blue .cbar-fill { background: var(--blue); }
+.cc-blue { border-color: rgba(59,130,246,0.1); background: rgba(59,130,246,0.025); }
+
+.cc-amber .cname, .cc-amber .crate { color: var(--amber); }
+.cc-amber .cbar-fill { background: var(--amber); }
+.cc-amber { border-color: rgba(245,158,11,0.1); background: rgba(245,158,11,0.025); }
+
+.cc-red .cname, .cc-red .crate { color: var(--red); }
+.cc-red .cbar-fill { background: var(--red); }
+.cc-red { border-color: rgba(244,63,94,0.1); background: rgba(244,63,94,0.025); }
+
+.cc-gray .cname, .cc-gray .crate { color: var(--muted); }
+.cc-gray .cbar-fill { background: var(--muted); }
+
+/* Rating badge */
+.rbadge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 8px; border-radius: 6px;
+  font-size: 10px; font-weight: 600; letter-spacing: 0.06em;
+  text-transform: uppercase; margin-bottom: 6px;
+}
+.rb-green { background: rgba(0,255,170,0.1); color: var(--green); }
+.rb-blue  { background: rgba(59,130,246,0.1); color: var(--blue); }
+.rb-amber { background: rgba(245,158,11,0.1); color: var(--amber); }
+.rb-red   { background: rgba(244,63,94,0.1);  color: var(--red); }
+.rb-gray  { background: rgba(74,85,104,0.2);  color: var(--muted); }
+
+/* ── FOOTER ── */
+footer {
+  border-top: 1px solid var(--line);
+  padding: 18px 40px;
+  display: flex; align-items: center; justify-content: space-between;
+  position: relative; z-index: 1;
+}
+.footer-left { font-size: 12px; color: var(--muted); }
+.footer-link {
+  color: var(--green); text-decoration: none; font-weight: 500;
+  transition: opacity 0.2s;
+}
+.footer-link:hover { opacity: 0.7; }
+.footer-right { font-size: 11px; color: var(--muted2); }
+
+/* ── PLACEHOLDER STATE ── */
+.placeholder {
+  text-align: center; padding: 40px 20px;
+}
+.placeholder-icon { font-size: 2.5rem; margin-bottom: 12px; opacity: 0.3; }
+.placeholder-text { font-size: 13px; color: var(--muted); line-height: 1.6; }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 768px) {
+  .hero { grid-template-columns: 1fr; min-height: unset; }
+  .hero-left {
+    padding: 40px 24px 32px;
+    border-right: none; border-bottom: 1px solid var(--line);
+  }
+  .hero-right { padding: 32px 24px 40px; }
+  nav { padding: 16px 20px; }
+  footer { padding: 16px 20px; flex-direction: column; gap: 8px; text-align: center; }
+}
+@media (max-width: 420px) {
+  .c-grid { grid-template-columns: 1fr; }
+  .hero-stats { gap: 20px; }
+}
+</style>
+</head>
+<body>
+
+<div class="blob1"></div>
+<div class="blob2"></div>
+<div class="blob3"></div>
+
+<div class="page">
+
+  <!-- NAV -->
+  <nav>
+    <div class="nav-logo">
+      <div class="logo-icon">🛡️</div>
+      FraudShield
+    </div>
+    <div class="nav-pill">
+      <div class="live-dot"></div>
+      Live Data
+    </div>
+  </nav>
+
+  <!-- HERO -->
+  <div class="hero">
+
+    <!-- LEFT -->
+    <div class="hero-left">
+      <div class="kicker">Bangladesh Courier Intelligence</div>
+      <h1>অর্ডার পাঠানোর<br>আগে <span class="highlight">নিশ্চিত</span><br>হয়ে নিন</h1>
+      <p class="hero-desc">
+        Customer-এর phone number দিয়ে তার সব courier delivery history এক সেকেন্ডে দেখুন। ফ্রড অর্ডার আগেই ধরুন।
+      </p>
+      <div class="hero-stats">
+        <div>
+          <div class="hstat-num">4+</div>
+          <div class="hstat-label">Couriers</div>
+        </div>
+        <div>
+          <div class="hstat-num">Real</div>
+          <div class="hstat-label">Time Data</div>
+        </div>
+        <div>
+          <div class="hstat-num">Free</div>
+          <div class="hstat-label">To Use</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div class="hero-right">
+      <div class="panel-label">মোবাইল নম্বর দিন</div>
+      <div class="search-wrap" id="searchWrap">
+        <span class="phone-flag">🇧🇩</span>
+        <input
+          type="tel"
+          class="phone-input"
+          id="phoneInput"
+          placeholder="01XXXXXXXXX"
+          maxlength="11"
+        />
+        <button class="check-btn" id="checkBtn" onclick="checkFraud()">
+          <span class="btn-label">Check করুন →</span>
+          <div class="spinner"></div>
+        </button>
+      </div>
+
+      <div class="error-box" id="errorBox"></div>
+
+      <div class="courier-tags" id="courierTags">
+        <span class="ctag">Pathao</span>
+        <span class="ctag">RedX</span>
+        <span class="ctag">Steadfast</span>
+        <span class="ctag">Paperfly</span>
+      </div>
+
+      <!-- Results -->
+      <div id="results">
+        <!-- Totals -->
+        <div class="total-row">
+          <div class="tbox">
+            <div class="tbox-num col-white" id="tTotal">0</div>
+            <div class="tbox-label">Total</div>
+          </div>
+          <div class="tbox">
+            <div class="tbox-num col-green" id="tSuccess">0</div>
+            <div class="tbox-label">Success</div>
+          </div>
+          <div class="tbox">
+            <div class="tbox-num col-red" id="tFail">0</div>
+            <div class="tbox-label">Failed</div>
+          </div>
+        </div>
+
+        <!-- Rate bar -->
+        <div class="rate-row">
+          <span class="rate-label">Success Rate</span>
+          <span class="rate-pill" id="ratePill">—</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" id="barFill"></div>
+        </div>
+
+        <!-- Courier cards -->
+        <div class="c-grid" id="cGrid"></div>
+      </div>
+
+      <div class="placeholder" id="placeholder">
+        <div class="placeholder-icon">🔍</div>
+        <div class="placeholder-text">উপরে নম্বর দিয়ে<br>Check করুন</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    <div class="footer-left">
+      Powered by <a class="footer-link" href="https://anstudios-portfolio.vercel.app/" target="_blank">Anstudios</a>
+    </div>
+    <div class="footer-right">Data: Pathao · RedX · Steadfast · Paperfly</div>
+  </footer>
+</div>
+
+<script>
+const COLORS = { Pathao:'cc-green', Steadfast:'cc-blue', Redx:'cc-amber', Paperfly:'cc-red' };
+const RATINGS = {
+  excellent_customer: { txt:'⭐ Excellent', cls:'rb-green' },
+  good_customer:      { txt:'👍 Good',      cls:'rb-blue' },
+  moderate_customer:  { txt:'⚠️ Moderate',  cls:'rb-amber' },
+  risky_customer:     { txt:'🚨 Risky',     cls:'rb-red' },
+  new_customer:       { txt:'🆕 New',       cls:'rb-gray' },
+};
+
+document.getElementById('phoneInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') checkFraud();
+});
+
+async function checkFraud() {
+  const phone = document.getElementById('phoneInput').value.trim();
+  const errBox = document.getElementById('errorBox');
+  const btn = document.getElementById('checkBtn');
+
+  errBox.style.display = 'none';
+
+  if (!/^01[3-9]\d{8}$/.test(phone)) {
+    errBox.textContent = '⚠️ সঠিক বাংলাদেশি নম্বর দিন (01XXXXXXXXX)';
+    errBox.style.display = 'block';
+    return;
+  }
+
+  btn.classList.add('loading');
+  btn.disabled = true;
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('placeholder').style.display = 'block';
+
+  try {
+    const res = await fetch('/api/check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone_number: phone })
+    });
+    const json = await res.json();
+    if (!json.status) throw new Error(json.message || 'API error');
+    render(json.data);
+  } catch (err) {
+    errBox.textContent = '❌ ' + err.message;
+    errBox.style.display = 'block';
+    document.getElementById('placeholder').style.display = 'block';
+  } finally {
+    btn.classList.remove('loading');
+    btn.disabled = false;
+  }
+}
+
+function render(data) {
+  const s = data.totalSummary;
+  countUp('tTotal',   s.total);
+  countUp('tSuccess', s.success);
+  countUp('tFail',    s.cancel);
+
+  const rate = s.successRate || 0;
+  const pill = document.getElementById('ratePill');
+  pill.textContent = Math.round(rate) + '% Success';
+  pill.className = 'rate-pill ' + (rate >= 80 ? 'rp-high' : rate >= 50 ? 'rp-mid' : 'rp-low');
+
+  setTimeout(() => { document.getElementById('barFill').style.width = rate + '%'; }, 80);
+
+  const grid = document.getElementById('cGrid');
+  grid.innerHTML = '';
+
+  for (const [name, info] of Object.entries(data.Summaries)) {
+    const cls = COLORS[name] || 'cc-gray';
+    const card = document.createElement('div');
+    card.className = 'ccard ' + cls;
+
+    if (info.data_type === 'rating') {
+      const ri = RATINGS[info.customer_rating] || { txt: info.customer_rating, cls: 'rb-gray' };
+      card.innerHTML = `
+        <div class="ccard-top">
+          <div class="cname">${name}</div>
+          <div class="crate">Rating</div>
+        </div>
+        <div class="rbadge ${ri.cls}">${ri.txt}</div>
+        <div class="ccount">Risk: ${info.risk_level || 'unknown'}</div>
+        <div class="cbar-track"><div class="cbar-fill" data-w="${info.success_rate||0}"></div></div>
+      `;
+    } else {
+      const r = info.total > 0 ? Math.round(info.success / info.total * 100) : 0;
+      card.innerHTML = `
+        <div class="ccard-top">
+          <div class="cname">${name}</div>
+          <div class="crate">${r}%</div>
+        </div>
+        <div class="ccount">${info.success} / ${info.total} delivered</div>
+        <div class="cbar-track"><div class="cbar-fill" data-w="${r}"></div></div>
+      `;
+    }
+    grid.appendChild(card);
+  }
+
+  setTimeout(() => {
+    document.querySelectorAll('.cbar-fill[data-w]').forEach(el => {
+      el.style.width = el.dataset.w + '%';
+    });
+  }, 150);
+
+  document.getElementById('placeholder').style.display = 'none';
+  document.getElementById('results').style.display = 'block';
+}
+
+function countUp(id, target) {
+  const el = document.getElementById(id);
+  let v = 0; const step = Math.max(1, Math.ceil(target / 25));
+  const t = setInterval(() => {
+    v = Math.min(v + step, target);
+    el.textContent = v;
+    if (v >= target) clearInterval(t);
+  }, 30);
+}
+</script>
+</body>
+</html>
